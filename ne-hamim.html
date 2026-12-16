@@ -1,0 +1,119 @@
+<!doctype html><html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Не хамим · Хамовники</title><style>
+:root{--ink:#202a20;--muted:#50614c;--green:#29491d;--blue:#36558a;--paper:#f7f2e9;--line:#d8dacd;--white:#fffdf9}*{box-sizing:border-box}body{margin:0;color:var(--ink);background:var(--paper);font:16px/1.48 system-ui,sans-serif}main{max-width:1100px;margin:auto;padding:20px clamp(16px,4vw,36px) 48px}a{color:var(--blue)}.hero{background:var(--green);color:white;border-radius:22px;margin:12px 0;padding:clamp(20px,4vw,40px);position:relative;overflow:hidden}.hero h1{font-size:clamp(38px,9vw,84px);line-height:1;margin:7px 0 11px}.hero p{margin:0;max-width:590px}.chip,.badge{display:inline-block;background:#eeeddb;color:#263820;border-radius:20px;padding:4px 11px;font-size:.81rem;font-weight:650}.note{border-left:4px solid #6f80a5;padding:6px 12px;color:var(--muted)}.columns{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr);gap:17px}.panel,.task{background:var(--white);border:1px solid var(--line);border-radius:16px;padding:17px;margin:0 0 12px}.task h3,.panel h2{margin:4px 0}.task p,.panel p{margin:8px 0}.task .sub{color:var(--muted);font-size:.91rem}.buttons{display:flex;gap:6px;flex-wrap:wrap;margin:8px 0}.roleline{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin:12px 0}button{border:1px solid var(--green);background:#fffdf9;color:var(--green);font:inherit;font-weight:620;padding:8px 12px;border-radius:9px;min-height:43px;cursor:pointer}button[aria-pressed=true],.primary{background:var(--green);color:white}button:disabled{opacity:.54;cursor:not-allowed}button:focus-visible,a:focus-visible,input:focus-visible,textarea:focus-visible{outline:3px solid #5576b5;outline-offset:3px}.trail{padding-left:0;list-style:none;display:flex;gap:8px;flex-wrap:wrap;color:var(--muted);font-size:.88rem}.trail li{border:1px solid var(--line);padding:3px 8px;border-radius:7px}label{display:block;font-weight:650;margin-top:8px}input,textarea{width:100%;max-width:100%;padding:8px;border:1px solid #828e7d;border-radius:8px;background:white;color:var(--ink);font:inherit}input[type=number]{width:90px}form{margin-top:8px}form button{margin-top:9px}.consent,.proof{background:#edf0e7;border-radius:10px;padding:10px;margin-top:9px}.proof img{display:block;max-width:100%;max-height:180px;border-radius:7px}.demo-image{max-width:260px;padding:18px;border-radius:8px;background:#d9e5e9;color:#233c53;text-align:center}.balance{font-size:2rem;font-weight:680;letter-spacing:-.03em}.rewards{margin-top:12px}.fine{font-size:.84rem;color:var(--muted)}#notice{min-height:24px;color:var(--green);font-weight:620;margin:8px 0}.preset{font-size:.9rem}.hidden{display:none!important}@media(max-width:700px){.columns{display:block}.roleline{gap:4px}.task,.panel{padding:13px}}@media(prefers-reduced-motion:no-preference){html{scroll-behavior:smooth}}
+</style></head><body><main>
+<a href="./">← К интерактивной карте</a>
+<header class="hero"><span class="chip">Учебный прототип · Хамовники</span><h1>Не хамим</h1><p>Маленькие дела для района. Житель предлагает задачу, волонтёр берётся за неё, куратор проверяет результат.</p></header>
+<p class="note"><strong>Это демо.</strong> Задачи и балансы сохраняются только в этом браузере. Здесь нет настоящих аккаунтов, контактов и скидок. Не вводи имена, телефоны и другие личные данные. Свои фото можно открыть для локального предпросмотра; они никуда не отправляются и пропадают после перезагрузки.</p>
+<ol class="trail" aria-label="Как это работает"><li>1. Задача</li><li>2. Модерация</li><li>3. Выбор задачи</li><li>4. Фотоотчёт</li><li>5. Часы и лучи</li></ol>
+<div class="roleline" id="roles" aria-label="Роли в демо"><strong>Переключить роль</strong></div><div id="notice" role="status" aria-live="polite"></div>
+<div class="columns"><section aria-labelledby="queueTitle"><h2 id="queueTitle">Задачи</h2><div id="queue"></div></section><aside aria-labelledby="walletTitle"><section class="panel"><h2 id="walletTitle">Мои часы и лучи</h2><div id="wallet"></div></section><button id="restart">Сбросить демо</button></aside></div>
+<noscript>Для демо нужно включить JavaScript. <a href="./">Вернуться к карте</a>.</noscript>
+</main><script>
+
+const init=()=>({tasks:[{id:'sample',title:'Проверить удобство прогулки у прудов',place:'Новодевичьи пруды',desc:'Отметить, где удобно сделать паузу с коляской, и сфотографировать один участок дорожки.',estimate:1,status:'open',residentConsent:false,volunteerConsent:false}],hours:0,balance:0,coupons:[]});
+const offers={merch:{label:'Мерч района',cost:30},local:{label:'Кофейня или магазин района',cost:50}};
+const status={pending:'На модерации',open:'Ищем волонтёра',taken:'В работе',review:'Фотоотчёт на проверке',done:'Часы засчитаны'};
+const roles={resident:'Житель',moderator:'Куратор-модератор',volunteer:'Волонтёр'};
+function advance(s,role,id,action,data={}){
+ const fail=()=>{throw Error('Это действие сейчас недоступно.')};
+ if(action==='new'&&role==='resident'){
+ const field=(k,len)=>String(data[k]??'').trim().slice(0,len);
+ const title=field('title',80),place=field('place',80),desc=field('desc',300),estimate=Number(data.estimate);
+ if(!title||!place||!desc||!Number.isInteger(estimate)||estimate<1||estimate>8)throw Error('Заполни все поля и укажи от 1 до 8 часов.');
+ s.tasks.unshift({id,title,place,desc,estimate,status:'pending',residentConsent:false,volunteerConsent:false});return;
+ }
+ if(action==='redeem'&&role==='volunteer'){
+ const o=Object.hasOwn(offers,id)&&offers[id];if(!o||s.balance<o.cost)fail();
+ s.balance-=o.cost;s.coupons.unshift(o.label+' · 10% · пробный купон');return;
+ }
+ const t=s.tasks.find(t=>t.id===id);if(!t)fail();
+ if(action==='approve'&&role==='moderator'&&t.status==='pending'){t.status='open';return;}
+ if(action==='return'&&role==='moderator'&&t.status==='pending'){t.status='draft';return;}
+ if(action==='submitAgain'&&role==='resident'&&t.status==='draft'){
+ const d=String(data.desc??'').trim().slice(0,300);if(!d)throw Error('Добавь уточнение к описанию.');t.desc=d;t.status='pending';return;
+ }
+ if(action==='take'&&role==='volunteer'&&t.status==='open'){t.status='taken';return;}
+ if(action==='consent'&&(t.status==='taken'||t.status==='review')&&(role==='volunteer'||role==='resident')){
+ const key=role+'Consent';t[key]=!t[key];return;
+ }
+ if(action==='report'&&role==='volunteer'&&t.status==='taken'){
+ const comment=String(data.comment??'').trim().slice(0,350);if(!comment)throw Error('Опиши результат работы.');
+ if(data.photo!==true)throw Error('Добавь фото или выбери учебный пример.');
+ t.report=comment;t.photo='sample';t.status='review';return;
+ }
+ if(action==='revise'&&role==='moderator'&&t.status==='review'){t.status='taken';return;}
+ if(action==='credit'&&role==='moderator'&&t.status==='review'){
+ const h=Number(data.hours);if(!Number.isInteger(h)||h<1||h>8)throw Error('Укажи от 1 до 8 часов.');
+ t.status='done';t.hours=h;s.hours+=h;s.balance+=h*10;return;
+ }
+ fail();
+}
+
+const key='khamovniki-ne-hamim-1',q=s=>document.querySelector(s),urls=new Map();
+let role='resident', memory=init(), storageOK=true, askingReset=false;
+function load(){try{const raw=localStorage.getItem(key);if(!raw)return memory;return JSON.parse(raw)}catch{storageOK=false;return memory}}
+function save(state){memory=state;try{localStorage.setItem(key,JSON.stringify(state));}catch{storageOK=false;}}
+const safe=s=>String(s??'').replace(/[<>&"']/g,x=>({'<':'&lt;','>':'&gt;','&':'&amp;','"':'&quot;',"'":'&#39;'})[x]);
+const btn=(a,t,cls='')=>'<button type="button" class="'+cls+'" data-action="'+a+'">'+t+'</button>';
+const input=(name,label,body)=>'<label>'+label+body+'</label>';
+const num=(name,v)=>'<input type="number" min="1" max="8" step="1" required name="'+name+'" value="'+v+'">';
+function task(t){
+ let controls='', proof='', exchange='';
+ if(role==='moderator'&&t.status==='pending'){controls=btn('approve','Одобрить и опубликовать','primary')+btn('return','Вернуть на уточнение');}
+ if(role==='resident'&&t.status==='draft'){controls='<form data-form="submitAgain">'+input('desc','Уточнить описание','<textarea name="desc" maxlength="300" required>'+safe(t.desc)+'</textarea>')+'<button class="primary">Отправить повторно</button></form>';}
+ if(role==='volunteer'&&t.status==='open')controls=btn('take','Взять задачу','primary');
+ if(['taken','review'].includes(t.status)&&['resident','volunteer'].includes(role)){
+ exchange='<div class="consent"><strong>Учебный обмен контактами</strong><p>Житель: '+(t.residentConsent?'согласен':'не согласился')+' · Волонтёр: '+(t.volunteerConsent?'согласен':'не согласился')+'</p>'+
+ (t.residentConsent&&t.volunteerConsent?'<p>Открыты учебные контакты: <code>resident@example.invalid</code> и <code>volunteer@example.invalid</code>. Они не работают.</p>':'<p>Контакты видны только после согласия обеих сторон.</p>')+
+ btn('consent',t[role+'Consent']?'Отозвать согласие':'Согласиться показать учебный контакт')+'</div>';
+ }
+ if(role==='volunteer'&&t.status==='taken')controls='<form data-form="report">'+input('comment','Что получилось?','<textarea name="comment" maxlength="350" required placeholder="Например: отметили два места для паузы"></textarea>')+input('file','Фото только для предпросмотра (до 5 МБ)','<input type="file" name="file" accept="image/png,image/jpeg,image/webp">')+'<p class="fine">Или отметь учебный пример вместо своего фото.</p><label><input style="width:auto" type="checkbox" name="sample"> Использовать учебную иллюстрацию</label><div class="proof hidden" data-preview></div><button class="primary">Отправить учебный отчёт</button></form>';
+ if(t.report&&['review','done','taken'].includes(t.status)){
+ const src=urls.get(t.id);
+ proof='<div class="proof"><strong>Фотоотчёт</strong><p>'+safe(t.report)+'</p>'+(src?'<img alt="Локальный предпросмотр фотоотчёта" src="'+safe(src)+'">':t.photo==='local'?'<span class="fine">Локальный предпросмотр больше не доступен после перезагрузки.</span>':'<div class="demo-image" role="img" aria-label="Учебная иллюстрация прогулочной дорожки">🌳　🚶　🌳<br>Учебная иллюстрация</div>')+'</div>';
+ }
+ if(role==='moderator'&&t.status==='review')controls='<form data-form="credit">'+input('hours','Подтверждённые часы',num('hours',t.estimate))+'<button class="primary">Засчитать часы и начислить лучи</button></form>'+btn('revise','Вернуть отчёт на доработку');
+ if(t.status==='done')controls='<p><strong>Засчитано: '+t.hours+' ч. · +'+(t.hours*10)+' лучей.</strong></p>';
+ return '<article class="task" data-id="'+safe(t.id)+'"><span class="badge">'+(status[t.status]||'Нужно уточнение')+'</span><h3>'+safe(t.title)+'</h3><div class="sub">'+safe(t.place)+' · примерно '+t.estimate+' ч.</div><p>'+safe(t.desc)+'</p>'+exchange+proof+controls+'</article>';
+}
+function draw(){
+ const s=load();
+ q('#roles').innerHTML='<strong>Переключить роль</strong>'+Object.entries(roles).map(([v,n])=>'<button type="button" data-role="'+v+'" aria-pressed="'+(v===role)+'">'+n+'</button>').join('');
+ const intro={resident:'Предложи небольшое безопасное дело на улице. Его увидит куратор, а после одобрения — волонтёр.',moderator:'Одобряй задачи и проверяй учебные фотоотчёты. Можно вернуть заявку или отчёт на доработку.',volunteer:'Выбери одобренное дело, а после выполнения добавь фотоотчёт. Лучи начисляются за часы, подтверждённые куратором.'};
+ const list=s.tasks.filter(t=>role==='resident'||role==='moderator'&&['pending','review','done'].includes(t.status)||role==='volunteer'&&['open','taken','review','done'].includes(t.status));
+ q('#queue').innerHTML='<p>'+intro[role]+'</p>'+(role==='resident'?'<section class="panel"><h2>Предложить задачу</h2><form data-form="new">'+input('title','Название','<input name="title" maxlength="80" required placeholder="Например: проверить указатели к парку">')+input('place','Место в районе','<input name="place" maxlength="80" required placeholder="Общественное место или улица">')+input('desc','Что нужно сделать?','<textarea name="desc" maxlength="300" required></textarea>')+input('estimate','Примерно часов',num('estimate',1))+'<button class="primary">Отправить куратору</button></form></section>':'')+(list.length?list.map(task).join(''):'<p class="panel">Пока здесь нет задач.</p>');
+ q('#wallet').innerHTML='<p class="balance">'+s.hours+' ч. · '+s.balance+' лучей</p><p class="fine">Подтверждённые часы не тратятся. За 1 час начисляется 10 лучей, их можно обменять на пробный купон.</p>'+Object.entries(offers).map(([id,o])=>'<div class="rewards"><strong>'+o.label+'</strong><p>10% за '+o.cost+' лучей</p><button type="button" data-offer="'+id+'" '+(role!=='volunteer'||s.balance<o.cost?'disabled':'')+'>Получить пробный купон</button></div>').join('')+(s.coupons.length?'<h3>Мои пробные купоны</h3><ul>'+s.coupons.map(r=>'<li>'+safe(r)+'</li>').join('')+'</ul>':'')+'<p class="fine">Демонстрационные предложения без партнёров; эти купоны нельзя использовать в магазинах или кофейнях.</p>';
+ if(!storageOK)q('#notice').textContent='Хранилище недоступно: прогресс сохранится только до закрытия страницы.';
+}
+function apply(id,action,fields={},img=null){
+ const s=load();try{advance(s,role,id,action,fields);
+ if(action==='report'){const old=urls.get(id);if(old)URL.revokeObjectURL(old);urls.delete(id);if(img){urls.set(id,URL.createObjectURL(img));s.tasks.find(t=>t.id===id).photo='local';}}
+ save(s);draw();q('#notice').textContent=({new:'Задача отправлена куратору.',approve:'Задача опубликована в учебной ленте.',take:'Задача закреплена за волонтёром. Можно открыть учебные контакты.',report:'Фотоотчёт отправлен на учебную проверку.',credit:'Часы и лучи начислены.',redeem:'Учебный купон добавлен.'})[action]||'Изменение сохранено.';if(!storageOK)q('#notice').textContent+=' Прогресс не сохранится при перезагрузке.';
+ }catch(e){q('#notice').textContent=e.message;}
+}
+q('main').addEventListener('click',e=>{
+ const b=e.target.closest('button');if(!b)return;
+ if(b.dataset.role){role=b.dataset.role;draw();q('[data-role="'+role+'"]').focus();q('#notice').textContent='Роль: '+roles[role]+'.';return}
+ if(b.dataset.offer){apply(b.dataset.offer,'redeem');return}
+ if(b.dataset.action){apply(b.closest('[data-id]').dataset.id,b.dataset.action);return}
+ if(b.id==='restart'){if(!askingReset){askingReset=true;b.textContent='Подтвердить сброс';return}askingReset=false;b.textContent='Сбросить демо';for(const u of urls.values())URL.revokeObjectURL(u);urls.clear();save(init());role='resident';draw();q('#notice').textContent='Демо сброшено.'}
+});
+let previewUrl=null;
+q('#queue').addEventListener('change',e=>{
+ const f=e.target.closest('form[data-form="report"]');if(!f)return;
+ const box=f.querySelector('[data-preview]'),img=f.elements.file.files[0],sample=f.elements.sample.checked;
+ if(previewUrl){URL.revokeObjectURL(previewUrl);previewUrl=null}
+ box.replaceChildren();box.classList.add('hidden');
+ if(sample){box.textContent='Будет добавлена учебная иллюстрация.';box.classList.remove('hidden');return}
+ if(img){const allowed=/^image\/(png|jpeg|webp)$/.test(img.type)&&img.size<=5*1024*1024;if(!allowed){q('#notice').textContent='Допустим PNG, JPEG или WebP до 5 МБ.';return}const el=document.createElement('img');el.alt='Предпросмотр фото';previewUrl=URL.createObjectURL(img);el.src=previewUrl;box.append(el);box.classList.remove('hidden');}
+});
+q('#queue').addEventListener('submit',e=>{
+ e.preventDefault();const f=e.target, action=f.dataset.form;if(!action)return;
+ const ds=Object.fromEntries(new FormData(f)),id=f.closest('[data-id]')?.dataset.id||crypto.randomUUID();
+ let img=null;
+ if(action==='report'){const file=f.elements.file.files[0],sample=f.elements.sample.checked;img=!sample&&file||null;if(img&&(!/^image\/(png|jpeg|webp)$/.test(img.type)||img.size>5*1024*1024)){q('#notice').textContent='Допустим PNG, JPEG или WebP до 5 МБ.';return}ds.photo=!!img||sample;}
+ apply(id,action,ds,img);
+});
+addEventListener('storage',e=>{if(e.key===key)draw()});
+draw();
+</script></body></html>
